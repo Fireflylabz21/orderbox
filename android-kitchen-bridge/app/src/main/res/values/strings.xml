@@ -1,0 +1,28 @@
+<resources>
+    <string name="app_name">Kitchen Bridge</string>
+    <string name="kitchen_title">Kitchen Order Display</string>
+    <string name="printer_not_paired">Printer Not Paired</string>
+    <string name="pair_printer">Pair Printer</string>
+    <string name="printing">Printing…</string>
+    <string name="print_ok">Printed</string>
+    <string name="print_failed">Print Failed</string>
+    <string name="reprint_kot">Reprint KOT</string>
+    <string name="fallback_sent">Fallback Sent</string>
+    <string name="new_order">New Order</string>
+    <string name="table">Table</string>
+    <string name="kot_number">KOT #</string>
+    <string name="status_pending">Pending</string>
+    <string name="status_printed">Printed</string>
+    <string name="status_failed">Failed</string>
+    <string name="status_fallback">Fallback Sent</string>
+    <string name="audio_alert">New Order Alert</string>
+    <string name="api_base_url">https://your-api.vercel.app</string>
+    <string name="restaurant_id_placeholder">Enter Restaurant ID</string>
+    <string name="connect">Connect</string>
+    <string name="disconnect">Disconnect</string>
+    <string name="printer_connected">Printer Connected</string>
+    <string name="printer_disconnected">Printer Disconnected</string>
+    <string name="retry_print">Retry Print</string>
+    <string name="offline_mode">Offline Mode</string>
+    <string name="reconnecting">Reconnecting…</string>
+</resources>

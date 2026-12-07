@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#0f172a">
+  <title>Supervisor Dashboard — Kitchen POS</title>
+  <link rel="stylesheet" href="/css/style.css">
+  <link rel="stylesheet" href="/dashboard/css/dashboard.css">
+</head>
+<body>
+  <div class="dashboard-app">
+    <aside class="sidebar">
+      <div class="brand">
+        <h2>🍽️ <span>OrderPOS</span></h2>
+        <p class="restaurant-name" id="restaurantName">Loading…</p>
+      </div>
+      <nav>
+        <button class="nav-item active" data-view="live">
+          <span>📋</span> Live Orders
+        </button>
+        <button class="nav-item" data-view="tables">
+          <span>🍽️</span> Tables
+        </button>
+        <button class="nav-item" data-view="reports">
+          <span>📊</span> Reports
+        </button>
+        <button class="nav-item" data-view="settings">
+          <span>⚙️</span> Settings
+        </button>
+      </nav>
+      <div class="user-profile">
+        <div class="avatar">S</div>
+        <div class="user-info">
+          <div class="user-name">Supervisor</div>
+          <div class="user-role">Restaurant Manager</div>
+        </div>
+      </div>
+    </aside>
+
+    <main class="main-content">
+      <header class="top-bar">
+        <h1 id="pageTitle">Live Orders</h1>
+        <div class="top-right">
+          <span class="online-indicator" id="onlineStatus">● Online</span>
+          <button class="btn btn-primary" id="refreshBtn">↻ Refresh</button>
+        </div>
+      </header>
+
+      <section id="view-live" class="view active">
+        <div class="aging-legend">
+          <span class="legend-item"><span class="dot green"></span> < 10 min</span>
+          <span class="legend-item"><span class="dot amber"></span> 10–20 min</span>
+          <span class="legend-item"><span class="dot red"></span> > 20 min</span>
+          <span class="legend-item"><span class="dot gray"></span> Printed</span>
+        </div>
+
+        <div class="kanban-board">
+          <div class="kanban-column">
+            <div class="kanban-header">
+              <h3>New <span class="count" id="countNew">0</span></h3>
+            </div>
+            <div class="kanban-cards" id="columnNew"></div>
+          </div>
+          <div class="kanban-column">
+            <div class="kanban-header">
+              <h3>Preparing <span class="count" id="countPreparing">0</span></h3>
+            </div>
+            <div class="kanban-cards" id="columnPreparing"></div>
+          </div>
+          <div class="kanban-column">
+            <div class="kanban-header">
+              <h3>Served <span class="count" id="countServed">0</span></h3>
+            </div>
+            <div class="kanban-cards" id="columnServed"></div>
+          </div>
+          <div class="kanban-column">
+            <div class="kanban-header">
+              <h3>Cancelled <span class="count" id="countCancelled">0</span></h3>
+            </div>
+            <div class="kanban-cards" id="columnCancelled"></div>
+          </div>
+        </div>
+      </section>
+
+      <section id="view-tables" class="view hidden">
+        <div class="tables-header">
+          <h2>Table Management</h2>
+          <button class="btn btn-success" id="newTableBtn">+ New Table</button>
+        </div>
+        <div class="tables-grid" id="tablesGrid"></div>
+      </section>
+
+      <section id="view-reports" class="view hidden">
+        <h2>Daily Reports</h2>
+        <div class="report-cards">
+          <div class="report-card">
+            <div class="report-value" id="reportTotalSales">₹0.00</div>
+            <div class="report-label">Gross Sales (Today)</div>
+          </div>
+          <div class="report-card">
+            <div class="report-value" id="reportOrderCount">0</div>
+            <div class="report-label">Orders Today</div>
+          </div>
+          <div class="report-card">
+            <div class="report-value" id="reportAOV">₹0.00</div>
+            <div class="report-label">Avg Order Value</div>
+          </div>
+          <div class="report-card">
+            <div class="report-value" id="reportPrepItems">0</div>
+            <div class="report-label">Prep Forecast Items</div>
+          </div>
+        </div>
+        <div class="report-table">
+          <table>
+            <thead>
+              <tr>
+                <th>Item</th>
+                <th>Predicted Qty</th>
+                <th>Peak Qty (4wk)</th>
+              </tr>
+            </thead>
+            <tbody id="prepForecastTable"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="view-settings" class="view hidden">
+        <h2>Settings</h2>
+        <div class="settings-form">
+          <label class="setting-item">
+            <span>Order Mode</span>
+            <select id="orderMode">
+              <option value="OPEN">Open Self-Order</option>
+              <option value="DAILY_PIN">Daily PIN Verification</option>
+              <option value="APPROVAL_REQUIRED">Supervisor Approval</option>
+            </select>
+          </label>
+          <label class="setting-item">
+            <span>Daily PIN (3-digit)</span>
+            <input type="text" id="dailyPin" maxlength="3">
+          </label>
+          <label class="setting-item">
+            <span>Telegram Chat ID</span>
+            <input type="text" id="telegramChatId" placeholder="e.g., -1001234567890">
+          </label>
+          <button class="btn btn-primary" id="saveSettingsBtn">Save Settings</button>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Order Detail Modal -->
+  <div class="modal-overlay hidden" id="orderModal">
+    <div class="modal">
+      <button class="close-btn" onclick="closeOrderModal()">×</button>
+      <div class="modal-header">
+        <h3>KOT #<span id="modalKotNumber">—</span></h3>
+        <span class="status-badge" id="modalStatusBadge">NEW</span>
+      </div>
+      <div class="modal-body">
+        <div class="order-meta">
+          <p><strong>Table:</strong> <span id="modalTableNumber">—</span></p>
+          <p><strong>Placed by:</strong> <span id="modalPlacedBy">—</span></p>
+          <p><strong>Time:</strong> <span id="modalCreatedAt">—</span></p>
+          <p><strong>Print Status:</strong> <span id="modalPrintStatus">—</span></p>
+        </div>
+        <div class="order-items">
+          <h4>Items</h4>
+          <div id="modalItemsList"></div>
+        </div>
+        <div class="order-notes">
+          <h4>Special Instructions</h4>
+          <p id="modalOrderNotes">—</p>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" onclick="updateOrderStatus('PREPARING')">Mark Preparing</button>
+        <button class="btn btn-success" onclick="updateOrderStatus('SERVED')">Mark Served</button>
+        <button class="btn btn-outline" onclick="reprintKOT()">Reprint KOT</button>
+        <button class="btn btn-danger" onclick="cancelOrder()">Cancel Order</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Table Settlement Modal -->
+  <div class="modal-overlay hidden" id="settleModal">
+    <div class="modal">
+      <button class="close-btn" onclick="closeSettleModal()">×</button>
+      <h3>Settle Table</h3>
+      <div class="settle-details">
+        <p><strong>Table:</strong> <span id="settleTableNumber">—</span></p>
+        <p><strong>Total:</strong> ₹<span id="settleTotalAmount">0.00</span></p>
+      </div>
+      <div class="payment-methods">
+        <label class="payment-option">
+          <input type="radio" name="paymentMethod" value="CASH" checked> Cash
+        </label>
+        <label class="payment-option">
+          <input type="radio" name="paymentMethod" value="UPI"> UPI
+        </label>
+        <label class="payment-option">
+          <input type="radio" name="paymentMethod" value="CARD"> Card
+        </label>
+      </div>
+      <div class="settle-adjustments">
+        <label>Discount (₹): <input type="number" id="settleDiscount" value="0" step="0.01"></label>
+        <label>Service Charge (₹): <input type="number" id="settleServiceCharge" value="0" step="0.01"></label>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" onclick="closeSettleModal()">Cancel</button>
+        <button class="btn btn-success" onclick="confirmSettle()">Confirm Settlement</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/dashboard/js/dashboard.js"></script>
+</body>
+</html>

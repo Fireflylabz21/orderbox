@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#0f172a">
+  <title>Kitchen Order Display</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: #0f172a;
+      color: #fff;
+      height: 100vh;
+      overflow: hidden;
+    }
+    .header {
+      background: #020617;
+      padding: 1rem;
+      border-bottom: 2px solid #0ea5e9;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .header h1 {
+      font-size: 1.5rem;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    .printer-status {
+      font-size: 0.875rem;
+      padding: 0.25rem 0.75rem;
+      border-radius: 20px;
+      background: #334155;
+      color: #f59e0b;
+    }
+    .printer-status.connected { background: #064e3b; color: #10b981; }
+    .printer-status.failed { background: #450a0a; color: #ef4444; }
+
+    .main {
+      display: flex;
+      height: calc(100vh - 80px);
+      overflow: hidden;
+    }
+
+    .orders-panel {
+      flex: 1;
+      padding: 1rem;
+      overflow-y: auto;
+    }
+
+    .order-card {
+      background: #1e293b;
+      border-radius: 12px;
+      padding: 1rem;
+      margin-bottom: 1rem;
+      border-left: 4px solid #10b981;
+      animation: slideIn 0.3s ease;
+    }
+    @keyframes slideIn {
+      from { opacity: 0; transform: translateY(20px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .order-card.new { border-left-color: #10b981; background: #064e3b; }
+    .order-card.preparing { border-left-color: #f59e0b; }
+    .order-card.served { border-left-color: #3b82f6; }
+    .order-card.failed { border-left-color: #ef4444; background: #450a0a; }
+
+    .order-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      margin-bottom: 0.75rem;
+    }
+    .kot-number {
+      font-size: 1.25rem;
+      font-weight: 800;
+      color: #0ea5e9;
+    }
+    .table-badge {
+      background: #334155;
+      color: #fff;
+      padding: 0.25rem 0.75rem;
+      border-radius: 6px;
+      font-weight: 700;
+    }
+    .order-time {
+      font-size: 0.875rem;
+      color: #94a3b8;
+      margin-top: 0.25rem;
+    }
+    .items-list { margin-bottom: 0.75rem; }
+    .item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0.5rem 0;
+      border-bottom: 1px solid #334155;
+    }
+    .item-name { font-weight: 600; }
+    .item-qty { color: #0ea5e9; font-weight: 700; }
+    .item-note { font-size: 0.875rem; color: #94a3b8; font-style: italic; }
+    .order-actions {
+      display: flex;
+      gap: 0.5rem;
+    }
+    .btn {
+      padding: 0.6rem 1rem;
+      border: none;
+      border-radius: 6px;
+      font-weight: 600;
+      cursor: pointer;
+      font-size: 0.9rem;
+    }
+    .btn-print { background: #10b981; color: #fff; }
+    .btn-print:disabled { background: #64748b; }
+    .btn-reprint { background: #0ea5e9; color: #fff; }
+    .btn-failed { background: #ef4444; color: #fff; }
+    .empty-state {
+      text-align: center;
+      padding: 3rem 1rem;
+      color: #94a3b8;
+    }
+    .audio-indicator {
+      position: fixed;
+      top: 1rem;
+      right: 1rem;
+      width: 12px;
+      height: 12px;
+      background: #ef4444;
+      border-radius: 50%;
+      opacity: 0;
+      transition: opacity 0.3s;
+    }
+    .audio-indicator.playing { opacity: 1; }
+    .notes {
+      margin-top: 0.5rem;
+      padding: 0.5rem;
+      background: #0f172a;
+      border-radius: 6px;
+      font-size: 0.875rem;
+      color: #fbbf24;
+    }
+    .status-badge {
+      font-size: 0.75rem;
+      padding: 0.125rem 0.5rem;
+      border-radius: 4px;
+      text-transform: uppercase;
+      font-weight: 700;
+    }
+    .status-pending { background: #334155; color: #fff; }
+    .status-printed { background: #064e3b; color: #10b981; }
+    .status-failed { background: #450a0a; color: #ef4444; }
+    .status-fallback { background: #7c2d12; color: #fbbf24; }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <h1>🍳 Kitchen Orders</h1>
+    <div class="printer-status" id="printerStatus">Connecting…</div>
+  </div>
+  <div class="audio-indicator" id="audioIndicator"></div>
+  <div class="main">
+    <div class="orders-panel">
+      <div id="ordersContainer"></div>
+      <div class="empty-state" id="emptyState">
+        <h3>No active orders</h3>
+        <p>Waiting for kitchen tickets…</p>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ============================================================================
+    // Kitchen UI — runs inside Android WebView
+    // Calls window.AndroidPrinter.printKOT(json) when printing is needed
+    // ============================================================================
+
+    const API_BASE = 'https://your-api.vercel.app';
+    const RESTAURANT_ID = '';
+
+    const ordersContainer = document.getElementById('ordersContainer');
+    const emptyState = document.getElementById('emptyState');
+    const printerStatus = document.getElementById('printerStatus');
+    const audioIndicator = document.getElementById('audioIndicator');
+
+    let orders = [];
+
+    function initRealtime() {
+      pollOrders();
+      setInterval(pollOrders, 3000);
+    }
+
+    async function pollOrders() {
+      try {
+        const res = await fetch(`${API_BASE}/api/orders?restaurant_id=${RESTAURANT_ID}&status=NEW,PREPARING`);
+        if (!res.ok) return;
+        const data = await res.json();
+        const newOrders = data.orders || [];
+
+        newOrders.forEach(order => {
+          if (!orders.find(o => o.id === order.id)) {
+            orders.unshift(order);
+            renderOrderCard(order);
+            triggerPrint(order);
+            playAudioAlert();
+          }
+        });
+
+        orders.forEach((order, idx) => {
+          const updated = newOrders.find(o => o.id === order.id);
+          if (updated && updated.print_status !== order.print_status) {
+            orders[idx] = updated;
+            updateOrderCard(updated);
+          }
+        });
+
+        emptyState.style.display = orders.length === 0 ? 'block' : 'none';
+      } catch (e) {
+        console.error('Poll error', e);
+      }
+    }
+
+    function triggerPrint(order) {
+      const printPayload = {
+        order_id: order.id,
+        kot_number: order.kot_number,
+        table_number: order.table_number,
+        restaurant_name: 'Restaurant',
+        placed_at: order.created_at,
+        total_amount: order.total_amount,
+        items: order.items || []
+      };
+
+      if (window.AndroidPrinter) {
+        window.AndroidPrinter.printKOT(JSON.stringify(printPayload));
+      } else {
+        console.warn('AndroidPrinter bridge not available');
+        updatePrintStatus(order.id, 'FAILED');
+      }
+    }
+
+    function playAudioAlert() {
+      audioIndicator.classList.add('playing');
+      setTimeout(() => audioIndicator.classList.remove('playing'), 1000);
+    }
+
+    function renderOrderCard(order) {
+      const card = document.createElement('div');
+      card.className = `order-card ${order.order_status.toLowerCase()}`;
+      card.id = `order-${order.id}`;
+      card.innerHTML = buildOrderHtml(order);
+      ordersContainer.prepend(card);
+    }
+
+    function updateOrderCard(order) {
+      const existing = document.getElementById(`order-${order.id}`);
+      if (existing) {
+        existing.className = `order-card ${order.order_status.toLowerCase()}`;
+        existing.innerHTML = buildOrderHtml(order);
+      }
+    }
+
+    function buildOrderHtml(order) {
+      const itemsHtml = (order.items || []).map(item => `
+        <div class="item">
+          <span class="item-name">${escapeHtml(item.item_name_snapshot || item.name)}</span>
+          <span class="item-qty">x${item.quantity}</span>
+        </div>
+        ${item.item_note ? `<div class="item-note">Note: ${escapeHtml(item.item_note)}</div>` : ''}
+      `).join('');
+
+      return `
+        <div class="order-header">
+          <div>
+            <div class="kot-number">KOT #${order.kot_number}</div>
+            <div class="table-badge">Table ${order.table_number}</div>
+          </div>
+          <span class="status-badge status-${order.print_status.toLowerCase()}">${order.print_status}</span>
+        </div>
+        <div class="order-time">${new Date(order.created_at).toLocaleTimeString()}</div>
+        <div class="items-list">${itemsHtml}</div>
+        ${order.notes ? `<div class="notes">${escapeHtml(order.notes)}</div>` : ''}
+        <div class="order-actions">
+          <button class="btn btn-print" onclick="reprintKOT('${order.id}')" ${order.print_status === 'PRINTED' ? 'disabled' : ''}>
+            ${order.print_status === 'PRINTED' ? 'Printed' : 'Print'}
+          </button>
+          <button class="btn btn-reprint" onclick="reprintKOT('${order.id}')">Reprint</button>
+        </div>
+      `;
+    }
+
+    async function reprintKOT(orderId) {
+      const order = orders.find(o => o.id === orderId);
+      if (!order || !window.AndroidPrinter) return;
+
+      const printPayload = {
+        order_id: order.id,
+        kot_number: order.kot_number,
+        table_number: order.table_number,
+        restaurant_name: 'Restaurant',
+        placed_at: order.created_at,
+        total_amount: order.total_amount,
+        items: order.items || []
+      };
+
+      window.AndroidPrinter.printKOT(JSON.stringify(printPayload));
+    }
+
+    async function updatePrintStatus(orderId, status) {
+      try {
+        await fetch(`${API_BASE}/api/orders/${orderId}/print-status`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ print_status: status })
+        });
+      } catch (e) {
+        console.error('Status update failed', e);
+      }
+    }
+
+    function escapeHtml(text) {
+      if (!text) return '';
+      const div = document.createElement('div');
+      div.textContent = text;
+      return div.innerHTML;
+    }
+
+    initRealtime();
+  </script>
+</body>
+</html>
